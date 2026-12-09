@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0f3d5e">
+<title>Stock de Medidores - Rowing</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root{
+    --azul:#0f3d5e; --azul2:#1b6ca8; --verde:#1e8e3e; --rojo:#c5221f; --naranja:#e37400;
+    --fondo:#f2f5f8; --card:#fff; --texto:#1d2733; --gris:#6b7785; --borde:#d9e0e7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fondo);color:var(--texto);padding-bottom:76px}
+  header{background:var(--azul);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}
+  header h1{margin:0;font-size:18px}
+  header small{opacity:.8}
+  main{padding:14px;max-width:640px;margin:0 auto}
+  .card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  h2{font-size:17px;margin:0 0 10px}
+  label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
+  input,select,textarea{width:100%;padding:11px;border:1px solid var(--borde);border-radius:8px;font-size:16px;background:#fff}
+  .fila{display:flex;gap:8px}
+  .fila>*{flex:1}
+  button{border:0;border-radius:10px;padding:13px 14px;font-size:16px;font-weight:600;cursor:pointer;width:100%}
+  .b-prim{background:var(--azul2);color:#fff}
+  .b-ok{background:var(--verde);color:#fff}
+  .b-rojo{background:var(--rojo);color:#fff}
+  .b-sec{background:#e6ecf2;color:var(--texto)}
+  button:disabled{opacity:.45}
+  .mt{margin-top:10px}
+  nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--borde);display:flex;z-index:10}
+  nav button{background:none;border-radius:0;padding:9px 2px 11px;font-size:12px;color:var(--gris);font-weight:500}
+  nav button .ic{display:block;font-size:21px;margin-bottom:2px}
+  nav button.act{color:var(--azul2);font-weight:700}
+  .vista{display:none}.vista.act{display:block}
+  #lector{width:100%;border-radius:10px;overflow:hidden;background:#000}
+  #lector video{border-radius:10px}
+  .lista{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto}
+  .lista li{display:flex;justify-content:space-between;align-items:center;padding:9px 4px;border-bottom:1px solid #eef1f4;font-family:ui-monospace,Consolas,monospace;font-size:15px}
+  .lista li button{width:auto;padding:4px 10px;font-size:13px;background:#fdecea;color:var(--rojo)}
+  .contador{font-size:15px;font-weight:700}
+  .msg{padding:10px;border-radius:8px;margin-top:10px;font-size:14px;display:none}
+  .msg.ok{background:#e6f4ea;color:var(--verde);display:block}
+  .msg.err{background:#fdecea;color:var(--rojo);display:block}
+  .msg.warn{background:#fef3e0;color:var(--naranja);display:block}
+  .kpis{display:flex;gap:10px}
+  .kpi{flex:1;background:var(--card);border-radius:12px;padding:14px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .kpi b{display:block;font-size:30px}
+  .kpi span{font-size:13px;color:var(--gris)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #eef1f4}
+  th{color:var(--gris);font-weight:600;font-size:12px;text-transform:uppercase}
+  .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600}
+  .t-in{background:#e6f4ea;color:var(--verde)}
+  .t-out{background:#e8f0fe;color:var(--azul2)}
+  .mov{border-bottom:1px solid #eef1f4;padding:10px 0}
+  .mov details summary{cursor:pointer;color:var(--azul2);font-size:13px;margin-top:4px}
+  .mov .series{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--gris);word-break:break-all;margin-top:4px}
+  .ayuda{font-size:13px;color:var(--gris)}
+  .manual{display:flex;gap:8px;margin-top:10px}
+  .manual input{flex:1}
+  .manual button{width:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>📦 Stock de Medidores</h1>
+  <small>Rowing · Depósito · <span id="sync">conectando…</span></small>
+</header>
+
+<main>
+  <!-- ENTRADA / SALIDA comparten la misma vista -->
+  <section id="v-mov" class="vista act">
+    <div class="card">
+      <h2 id="tituloMov">Entrada al depósito</h2>
+      <div class="fila">
+        <div><label>Fecha</label><input type="date" id="fecha"></div>
+        <div><label>Responsable (quien escanea)</label><input id="responsable" list="dlResp" placeholder="Nombre" autocomplete="off"></div>
+      </div>
+      <div id="campoTecnico" style="display:none">
+        <label>Técnico que recibe los medidores</label>
+        <input id="tecnico" list="dlTec" placeholder="Nombre del técnico" autocomplete="off">
+      </div>
+      <label id="lblObs">Remito / observaciones (opcional)</label>
+      <input id="obs" placeholder="Ej: Remito 0001-123, 3 cajas" autocomplete="off">
+    </div>
+
+    <div class="card">
+      <div id="lector"></div>
+      <button id="btnCam" class="b-prim">📷 Abrir cámara y escanear</button>
+      <div class="manual">
+        <input id="manual" placeholder="Nº de serie manual" inputmode="text" autocomplete="off">
+        <button class="b-sec" id="btnManual">Agregar</button>
+      </div>
+      <div id="msg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="contador">Escaneados: <span id="cant">0</span></span>
+        <button class="b-sec" id="btnLimpiar" style="width:auto;padding:6px 12px;font-size:13px">Vaciar lista</button>
+      </div>
+      <ul class="lista" id="lista"></ul>
+      <button id="btnConfirmar" class="b-ok mt" disabled>Confirmar entrada</button>
+    </div>
+  </section>
+
+  <!-- STOCK -->
+  <section id="v-stock" class="vista">
+    <div class="kpis">
+      <div class="kpi"><b id="kDep">0</b><span>En depósito</span></div>
+      <div class="kpi"><b id="kAsig">0</b><span>Entregados a técnicos</span></div>
+    </div>
+    <div class="card mt">
+      <h2>Buscar medidor</h2>
+      <input id="buscar" placeholder="Nº de serie (o parte)" autocomplete="off">
+      <div id="resBuscar" class="mt"></div>
+    </div>
+    <div class="card">
+      <h2>Entregados por técnico</h2>
+      <div id="porTecnico" class="ayuda">Sin entregas todavía.</div>
+    </div>
+    <div class="card">
+      <h2>Medidores en depósito</h2>
+      <div id="listaDep" class="ayuda"></div>
+    </div>
+  </section>
+
+  <!-- HISTORIAL -->
+  <section id="v-hist" class="vista">
+    <div class="card">
+      <h2>Movimientos</h2>
+      <div id="historial" class="ayuda">Sin movimientos.</div>
+    </div>
+  </section>
+
+  <!-- DATOS -->
+  <section id="v-datos" class="vista">
+    <div class="card">
+      <h2>Exportar a Excel</h2>
+      <p class="ayuda">Descarga archivos .csv que se abren directo en Excel o Google Sheets.</p>
+      <button class="b-prim" id="expStock">⬇️ Stock actual (todos los medidores)</button>
+      <button class="b-prim mt" id="expMov">⬇️ Historial de movimientos</button>
+    </div>
+    <div class="card">
+      <h2>Planilla de Google</h2>
+      <p class="ayuda" id="infoSync"></p>
+      <button class="b-sec" id="btnSync">🔄 Sincronizar ahora</button>
+    </div>
+  </section>
+</main>
+
+<datalist id="dlResp"></datalist>
+<datalist id="dlTec"></datalist>
+
+<nav>
+  <button data-v="entrada" class="act"><span class="ic">📥</span>Entrada</button>
+  <button data-v="salida"><span class="ic">📤</span>Salida</button>
+  <button data-v="stock"><span class="ic">📊</span>Stock</button>
+  <button data-v="hist"><span class="ic">🕘</span>Historial</button>
+  <button data-v="datos"><span class="ic">⚙️</span>Datos</button>
+</nav>
+
+<script>
+/* ===================== CONFIGURACIÓN ===================== */
+// Pegá acá la URL de la implementación de Apps Script (termina en /exec)
+const URL_API = 'https://script.google.com/macros/s/AKfycbw_rIzEhWmLvp8vf_3W4y_hVFvSpSHXVF8jKLJTfpTO6-qIPOTzT9C-oGTXEOTFzHSrmg/exec';
+// Misma clave que en Code.gs
+const CLAVE_API = 'rowing2026';
+
+/* ===================== DATOS ===================== */
+// db = copia local de la planilla (para validar rápido y funcionar sin señal)
+const CLAVE = 'rowing_stock_medidores_cache_v2';
+const CLAVE_PEND = 'rowing_stock_medidores_pendientes';
+let db = cargar();
+let pendientes = JSON.parse(localStorage.getItem(CLAVE_PEND) || '[]');
+let sincronizando = false;
+function cargar(){
+  try{ const d = JSON.parse(localStorage.getItem(CLAVE)); if(d && d.medidores) return d; }catch(e){}
+  return { medidores:{}, movimientos:[], responsables:[], tecnicos:[] };
+}
+function guardar(){
+  try{ localStorage.setItem(CLAVE, JSON.stringify(db)); localStorage.setItem(CLAVE_PEND, JSON.stringify(pendientes)); }catch(e){}
+}
+
+async function traerEstado(){
+  const r = await fetch(URL_API + '?accion=estado&clave=' + encodeURIComponent(CLAVE_API));
+  const d = await r.json();
+  if(!d.ok) throw new Error(d.error);
+  const med = {}; d.medidores.forEach(m => med[m.serie.toUpperCase()] = m);
+  db = { medidores:med, movimientos:d.movimientos, responsables:d.responsables, tecnicos:d.tecnicos };
+  pendientes.forEach(aplicarLocal); // lo que todavía no se envió sigue visible
+  guardar();
+}
+async function enviar(mov){
+  const r = await fetch(URL_API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify(Object.assign({ accion:'registrar', clave:CLAVE_API }, mov)) });
+  const d = await r.json();
+  if(!d.ok) throw Object.assign(new Error(d.error), { delServidor:true });
+  return d;
+}
+async function sincronizar(){
+  if(sincronizando) return;
+  if(URL_API.startsWith('PEGAR')){ estadoSync('⚠️ falta configurar la URL', true); return; }
+  sincronizando = true; estadoSync('sincronizando…');
+  try{
+    const rechazos = [];
+    while(pendientes.length){
+      const res = await enviar(pendientes[0]);
+      res.rechazadas.forEach(x => rechazos.push(x.serie + ': ' + x.motivo));
+      pendientes.shift(); guardar();
+    }
+    await traerEstado();
+    estadoSync('✅ sincronizado ' + new Date().toLocaleTimeString().slice(0,5));
+    if(rechazos.length) alert('Algunos medidores pendientes no se registraron:\n\n' + rechazos.join('\n'));
+  }catch(e){
+    if(e.delServidor){ alert('La planilla rechazó un movimiento pendiente: ' + e.message + '\nSe descarta.'); pendientes.shift(); guardar(); }
+    estadoSync('📴 sin conexión' + (pendientes.length ? ' · ' + pendientes.length + ' pendiente(s)' : ''), true);
+  }finally{
+    sincronizando = false; pintarDatalists();
+    if($('v-stock').classList.contains('act')) pintarStock();
+    if($('v-hist').classList.contains('act')) pintarHistorial();
+  }
+}
+function estadoSync(t, alerta){
+  $('sync').textContent = t;
+  $('infoSync').innerHTML = 'Estado: <b>' + t + '</b><br>Movimientos sin enviar: <b>' + pendientes.length + '</b>' +
+    (pendientes.length ? '<br>Se envían solos cuando vuelva la señal.' : '');
+  $('sync').style.color = alerta ? '#ffd27a' : '';
+}
+function aplicarLocal(mov){
+  mov.series.forEach(c => {
+    if(mov.tipo==='entrada'){
+      if(!db.medidores[c]) db.medidores[c] = { serie:c, estado:'deposito', ingreso:{ fecha:mov.fecha, responsable:mov.responsable, obs:mov.obs }, salida:null };
+    } else if(db.medidores[c]){
+      db.medidores[c].estado = 'asignado';
+      db.medidores[c].salida = { fecha:mov.fecha, responsable:mov.responsable, tecnico:mov.tecnico, obs:mov.obs };
+    }
+  });
+  if(!db.movimientos.some(m => String(m.id)===String(mov.id))) db.movimientos.unshift(mov);
+  recordar('responsables', mov.responsable); if(mov.tecnico) recordar('tecnicos', mov.tecnico);
+}
+window.addEventListener('online', sincronizar);
+setInterval(() => { if(pendientes.length) sincronizar(); }, 60000);
+
+/* ===================== ESTADO ===================== */
+let modo = 'entrada';          // 'entrada' | 'salida'
+let escaneados = [];           // series en la lista actual
+let scanner = null, camActiva = false, ultimo = {code:'', t:0};
+
+const $ = id => document.getElementById(id);
+const hoy = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const fmtFecha = f => f ? f.split('-').reverse().join('/') : '';
+const limpiarSerie = s => String(s||'').trim().replace(/\s+/g,'').toUpperCase();
+
+$('fecha').value = hoy();
+$('responsable').value = localStorage.getItem('rowing_ultimo_resp') || '';
+
+/* ===================== NAVEGACIÓN ===================== */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => irA(b.dataset.v));
+function irA(v){
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('act', b.dataset.v===v));
+  document.querySelectorAll('.vista').forEach(s => s.classList.remove('act'));
+  if(v==='entrada' || v==='salida'){
+    if(modo!==v && escaneados.length && !confirm('Hay '+escaneados.length+' medidores escaneados sin confirmar. ¿Descartarlos?')){
+      document.querySelectorAll('nav button').forEach(b => b.classList.toggle('act', b.dataset.v===modo));
+      $('v-mov').classList.add('act'); return;
+    }
+    if(modo!==v){ escaneados=[]; pintarLista(); }
+    modo = v;
+    $('v-mov').classList.add('act');
+    const sal = v==='salida';
+    $('tituloMov').textContent = sal ? 'Salida a técnico' : 'Entrada al depósito';
+    $('campoTecnico').style.display = sal ? 'block' : 'none';
+    $('lblObs').textContent = sal ? 'Observaciones (opcional)' : 'Remito / observaciones (opcional)';
+    $('obs').placeholder = sal ? 'Ej: Zona norte, orden 45' : 'Ej: Remito 0001-123, 3 cajas';
+    $('btnConfirmar').textContent = sal ? 'Confirmar salida' : 'Confirmar entrada';
+    mensaje('');
+  } else {
+    detenerCam();
+    $('v-'+v).classList.add('act');
+    if(v==='stock') pintarStock();
+    if(v==='hist') pintarHistorial();
+  }
+}
+
+/* ===================== ESCANEO ===================== */
+$('btnCam').onclick = () => camActiva ? detenerCam() : iniciarCam();
+
+async function iniciarCam(){
+  if(typeof Html5Qrcode==='undefined'){ mensaje('No se cargó el lector. Revisá la conexión a internet y recargá la página.','err'); return; }
+  try{
+    const F = Html5QrcodeSupportedFormats;
+    scanner = new Html5Qrcode('lector', { formatsToSupport:[F.CODE_128,F.CODE_39,F.CODE_93,F.EAN_13,F.EAN_8,F.ITF,F.CODABAR,F.UPC_A,F.QR_CODE,F.DATA_MATRIX], verbose:false });
+    await scanner.start({ facingMode:'environment' },
+      { fps:12, qrbox:(w,h)=>({ width:Math.floor(w*0.9), height:Math.floor(Math.min(h*0.45, w*0.45)) }),
+        experimentalFeatures:{ useBarCodeDetectorIfSupported:true } },
+      leido, ()=>{});
+    camActiva = true;
+    $('btnCam').textContent = '⏹️ Cerrar cámara';
+    $('btnCam').className = 'b-rojo';
+  }catch(e){
+    mensaje('No se pudo abrir la cámara. Dale permiso de cámara al navegador. ('+(e.message||e)+')','err');
+  }
+}
+async function detenerCam(){
+  if(scanner && camActiva){ try{ await scanner.stop(); scanner.clear(); }catch(e){} }
+  camActiva = false;
+  $('btnCam').textContent = '📷 Abrir cámara y escanear';
+  $('btnCam').className = 'b-prim';
+}
+function leido(texto){
+  const code = limpiarSerie(texto);
+  const t = Date.now();
+  if(code===ultimo.code && t-ultimo.t < 2500) return;   // evita lecturas repetidas seguidas
+  ultimo = {code, t};
+  agregar(code);
+}
+$('btnManual').onclick = () => { const v=$('manual').value; if(v.trim()){ agregar(limpiarSerie(v)); $('manual').value=''; $('manual').focus(); } };
+$('manual').addEventListener('keydown', e => { if(e.key==='Enter') $('btnManual').click(); });
+
+function agregar(code){
+  if(!code) return;
+  if(escaneados.includes(code)){ feedback(false); return mensaje('⚠️ '+code+' ya está en la lista.','warn'); }
+  const m = db.medidores[code];
+  if(modo==='entrada'){
+    if(m && m.estado==='deposito'){ feedback(false); return mensaje('⚠️ '+code+' ya está en el depósito (ingresó el '+fmtFecha(m.ingreso.fecha)+').','warn'); }
+    if(m && m.estado==='asignado'){ feedback(false); return mensaje('⚠️ '+code+' figura entregado a '+m.salida.tecnico+'. No se agrega.','warn'); }
+  } else {
+    if(!m){ feedback(false); return mensaje('❌ '+code+' no figura en el stock. Primero hay que darle entrada.','err'); }
+    if(m.estado==='asignado'){ feedback(false); return mensaje('❌ '+code+' ya fue entregado a '+m.salida.tecnico+' el '+fmtFecha(m.salida.fecha)+'.','err'); }
+  }
+  escaneados.unshift(code);
+  feedback(true);
+  mensaje('✅ '+code+' agregado.','ok');
+  pintarLista();
+}
+function quitar(code){ escaneados = escaneados.filter(c => c!==code); pintarLista(); }
+$('btnLimpiar').onclick = () => { if(escaneados.length && confirm('¿Vaciar la lista de escaneados?')){ escaneados=[]; pintarLista(); mensaje(''); } };
+
+function pintarLista(){
+  $('cant').textContent = escaneados.length;
+  $('lista').innerHTML = escaneados.map(c => `<li><span>${esc(c)}</span><button onclick="quitar('${esc(c)}')">Quitar</button></li>`).join('');
+  $('btnConfirmar').disabled = !escaneados.length;
+}
+
+/* ===================== CONFIRMAR ===================== */
+$('btnConfirmar').onclick = () => {
+  const fecha = $('fecha').value, resp = $('responsable').value.trim(), tec = $('tecnico').value.trim(), obs = $('obs').value.trim();
+  if(!fecha) return mensaje('Falta la fecha.','err');
+  if(!resp) return mensaje('Falta el nombre del responsable.','err');
+  if(modo==='salida' && !tec) return mensaje('Falta el técnico que recibe.','err');
+  const n = escaneados.length;
+  const txt = modo==='entrada' ? `¿Ingresar ${n} medidores al depósito?` : `¿Entregar ${n} medidores a ${tec}?`;
+  if(!confirm(txt)) return;
+
+  const mov = { id: String(Date.now()), tipo: modo, fecha, responsable: resp, tecnico: modo==='salida'?tec:'', obs, series:[...escaneados] };
+  localStorage.setItem('rowing_ultimo_resp', resp);
+  aplicarLocal(mov);
+  pendientes.push(mov);
+  guardar();
+  escaneados = []; pintarLista(); $('obs').value='';
+  mensaje(`✔️ ${modo==='entrada'?'Entrada':'Salida'} de ${n} medidores guardada. Enviando a la planilla…`,'ok');
+  pintarDatalists();
+  sincronizar();
+};
+function recordar(lista, nombre){ if(!db[lista].some(x => x.toLowerCase()===nombre.toLowerCase())) db[lista].push(nombre); }
+
+/* ===================== STOCK ===================== */
+function pintarStock(){
+  const meds = Object.values(db.medidores);
+  const dep = meds.filter(m => m.estado==='deposito'), asig = meds.filter(m => m.estado==='asignado');
+  $('kDep').textContent = dep.length; $('kAsig').textContent = asig.length;
+
+  const porTec = {};
+  asig.forEach(m => { (porTec[m.salida.tecnico] = porTec[m.salida.tecnico] || []).push(m.serie); });
+  const tecs = Object.keys(porTec).sort();
+  $('porTecnico').innerHTML = tecs.length ? '<table><tr><th>Técnico</th><th>Cantidad</th></tr>' +
+    tecs.map(t => `<tr><td>${esc(t)}</td><td><b>${porTec[t].length}</b></td></tr>`).join('') + '</table>' : 'Sin entregas todavía.';
+
+  dep.sort((a,b) => a.serie.localeCompare(b.serie));
+  $('listaDep').innerHTML = dep.length ? '<table><tr><th>Serie</th><th>Ingreso</th></tr>' +
+    dep.map(m => `<tr><td style="font-family:monospace">${esc(m.serie)}</td><td>${fmtFecha(m.ingreso.fecha)}</td></tr>`).join('') + '</table>' : 'No hay medidores en depósito.';
+}
+$('buscar').oninput = () => {
+  const q = limpiarSerie($('buscar').value);
+  if(q.length < 3){ $('resBuscar').innerHTML=''; return; }
+  const r = Object.values(db.medidores).filter(m => m.serie.includes(q)).slice(0,20);
+  $('resBuscar').innerHTML = r.length ? r.map(m => `
+    <div class="mov"><b style="font-family:monospace">${esc(m.serie)}</b>
+      <span class="tag ${m.estado==='deposito'?'t-in':'t-out'}">${m.estado==='deposito'?'En depósito':'Entregado'}</span>
+      <div class="ayuda">Ingresó ${fmtFecha(m.ingreso.fecha)} · ${esc(m.ingreso.responsable)}</div>
+      ${m.salida ? `<div class="ayuda">Salió ${fmtFecha(m.salida.fecha)} · a <b>${esc(m.salida.tecnico)}</b> · por ${esc(m.salida.responsable)}</div>`:''}
+    </div>`).join('') : '<span class="ayuda">No se encontró.</span>';
+};
+
+/* ===================== HISTORIAL ===================== */
+function pintarHistorial(){
+  if(!db.movimientos.length){ $('historial').innerHTML='Sin movimientos.'; return; }
+  $('historial').innerHTML = db.movimientos.map(m => `
+    <div class="mov">
+      <span class="tag ${m.tipo==='entrada'?'t-in':'t-out'}">${m.tipo==='entrada'?'ENTRADA':'SALIDA'}</span>
+      <b> ${m.series.length} medidores</b> · ${fmtFecha(m.fecha)}
+      <div class="ayuda">Responsable: ${esc(m.responsable)}${m.tecnico?' · Técnico: <b>'+esc(m.tecnico)+'</b>':''}${m.obs?' · '+esc(m.obs):''}</div>
+      <details><summary>Ver números de serie</summary><div class="series">${m.series.map(esc).join(', ')}</div></details>
+    </div>`).join('');
+}
+
+/* ===================== EXPORTAR / RESPALDO ===================== */
+function csv(filas){ return '﻿' + filas.map(f => f.map(v => '"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n'); }
+function descargar(nombre, contenido, tipo){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([contenido], {type:tipo}));
+  a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+}
+$('expStock').onclick = () => {
+  const f = [['Serie','Estado','Fecha ingreso','Responsable ingreso','Obs ingreso','Fecha salida','Técnico','Responsable salida','Obs salida']];
+  Object.values(db.medidores).sort((a,b)=>a.serie.localeCompare(b.serie)).forEach(m => f.push([
+    m.serie, m.estado==='deposito'?'En depósito':'Entregado', fmtFecha(m.ingreso.fecha), m.ingreso.responsable, m.ingreso.obs,
+    m.salida?fmtFecha(m.salida.fecha):'', m.salida?m.salida.tecnico:'', m.salida?m.salida.responsable:'', m.salida?m.salida.obs:'' ]));
+  descargar(`stock_medidores_${hoy()}.csv`, csv(f), 'text/csv;charset=utf-8');
+};
+$('expMov').onclick = () => {
+  const f = [['Fecha','Tipo','Serie','Responsable','Técnico','Observaciones']];
+  db.movimientos.slice().reverse().forEach(m => m.series.forEach(s => f.push([fmtFecha(m.fecha), m.tipo==='entrada'?'Entrada':'Salida', s, m.responsable, m.tecnico, m.obs])));
+  descargar(`movimientos_medidores_${hoy()}.csv`, csv(f), 'text/csv;charset=utf-8');
+};
+$('btnSync').onclick = sincronizar;
+
+/* ===================== UTILIDADES ===================== */
+function esc(s){ return String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function mensaje(t, tipo){ const m=$('msg'); m.textContent=t; m.className='msg '+(t?tipo:''); }
+let audio;
+function feedback(ok){
+  try{
+    audio = audio || new (window.AudioContext||window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = ok ? 1200 : 300; o.connect(g); g.connect(audio.destination);
+    g.gain.value = 0.15; o.start(); o.stop(audio.currentTime + (ok ? 0.12 : 0.35));
+  }catch(e){}
+  if(navigator.vibrate) navigator.vibrate(ok ? 80 : [80,60,80]);
+}
+function pintarDatalists(){
+  $('dlResp').innerHTML = db.responsables.map(n => `<option value="${esc(n)}">`).join('');
+  $('dlTec').innerHTML = db.tecnicos.map(n => `<option value="${esc(n)}">`).join('');
+}
+pintarDatalists(); pintarLista(); estadoSync(pendientes.length ? pendientes.length+' pendiente(s)' : 'conectando…'); sincronizar();
+</script>
+</body>
+</html>
